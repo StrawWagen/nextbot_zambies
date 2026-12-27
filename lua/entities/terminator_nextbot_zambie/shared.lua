@@ -1263,6 +1263,7 @@ function ENT:DoCustomTasks( defaultTasks )
                         myTbl.InvalidatePath( self, "holding my range" )
 
                     end
+                    myTbl.RunTask( self, "NotReallyStuck" )
                     return
 
                 end
