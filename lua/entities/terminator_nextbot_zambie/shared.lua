@@ -1111,7 +1111,9 @@ ENT.MyTasks = {
 
                 data.triedToPath = nil
 
-                if myTbl.HasBrains and ( myTbl.zamb_AlwaysFlank or math.random( 1, 100 ) > 25 ) then
+                -- smart ones don't walk into the front of a crowd
+                local flankEnemy = myTbl.HasBrains and ( myTbl.zamb_AlwaysFlank or validEnemy and myTbl.TooMuchThreatNear( self, enemy ) )
+                if flankEnemy or ( myTbl.HasBrains and math.random( 1, 100 ) > 25 ) then
                     -- split up!
                     local otherHuntersHalfwayPoint = myTbl.GetOtherHuntersProbableEntrance( self )
                     local splitUpResult
@@ -1122,7 +1124,7 @@ ENT.MyTasks = {
                         splitUpBubble = self:GetPos():Distance( otherHuntersHalfwayPoint ) * 0.7
                         splitUpResult = terminator_Extras.getNearestPosOnNav( splitUpPos )
 
-                    elseif validEnemy and myTbl.zamb_AlwaysFlank then
+                    elseif validEnemy and flankEnemy then
                         splitUpPos = enemy:GetPos()
                         splitUpResult = terminator_Extras.getNearestPosOnNav( splitUpPos )
 
