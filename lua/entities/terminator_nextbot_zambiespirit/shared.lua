@@ -684,12 +684,10 @@ if SERVER then
 
     end
 
-    function ENT:DoCustomTasks( defaultTasks )
-        BaseClass.DoCustomTasks( self, defaultTasks )
-        local taskList = self.TaskList
-        taskList["movement_gotoarea"] = defaultTasks["movement_gotoarea"]
+    ENT.MyTasks = {
+        ["movement_gotoarea"] = "terminator_nextbot", -- zambies dropped it
 
-        taskList["movement_spirit_hide"] = {
+        ["movement_spirit_hide"] = {
             OnStart = function( self )
                 self.zamb_NextHideAttempt = CurTime() + HIDE_RETRY_TIME
 
@@ -713,10 +711,10 @@ if SERVER then
                 }, "found somewhere they can't see me" )
 
             end,
-        }
+        },
 
         -- wait out of sight, then peek out once we can summon again
-        taskList["movement_spirit_lurk"] = {
+        ["movement_spirit_lurk"] = {
             OnStart = function( self, data )
                 self:InvalidatePath( "lurking" )
                 data.peekAfter = CurTime() + LURK_MIN_TIME
@@ -755,11 +753,10 @@ if SERVER then
                 self:StartTask( "movement_holdrange", "peeking out to summon" )
 
             end,
-        }
+        },
 
-        local baseHandler = taskList["movement_handler"]
-        taskList["movement_handler"] = {
-            StartsOnInitialize = baseHandler.StartsOnInitialize,
+        ["movement_handler"] = {
+            StartsOnInitialize = true,
             BehaveUpdateMotion = function( self, data )
                 -- can't see them but our scouts can, stay close instead of wandering off
                 local intel = not self.IsSeeEnemy and self:GetFreshIntel()
@@ -779,11 +776,11 @@ if SERVER then
                     return
 
                 end
-                return baseHandler.BehaveUpdateMotion( self, data )
+                return BaseClass.MyTasks["movement_handler"].BehaveUpdateMotion( self, data )
 
             end,
-        }
-    end
+        },
+    }
 
     function ENT:AdditionalInitialize()
         BaseClass.AdditionalInitialize( self )

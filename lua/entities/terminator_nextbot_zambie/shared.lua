@@ -1010,1050 +1010,1049 @@ end
 
 ENT.zamb_NextRotSmell = 0
 
-function ENT:DoCustomTasks( defaultTasks )
-    self.TaskList = {
-        ["shooting_handler"] = defaultTasks["shooting_handler"],
-        ["awareness_handler"] = defaultTasks["awareness_handler"],
-        ["enemy_handler"] = defaultTasks["enemy_handler"],
-        ["inform_handler"] = defaultTasks["inform_handler"],
-        ["reallystuck_handler"] = defaultTasks["reallystuck_handler"],
-        ["movement_wait"] = defaultTasks["movement_wait"],
-        ["movement_handler"] = {
-            StartsOnInitialize = true,
-            BehaveUpdateMotion = function( self, data )
-                local myTbl = entMeta.GetTable( self )
-                if myTbl.IsSeeEnemy then
-                    myTbl.TaskComplete( self, "movement_handler" )
-                    myTbl.StartTask( self, myTbl.ZAMB_ChaseTask( self ), "i see an enemy!" )
-                    return
+ENT.MyTasksReplaceBase = true
+ENT.MyTasks = {
+    ["shooting_handler"] = true,
+    ["awareness_handler"] = true,
+    ["enemy_handler"] = true,
+    ["inform_handler"] = true,
+    ["reallystuck_handler"] = true,
+    ["movement_wait"] = true,
+    ["movement_handler"] = {
+        StartsOnInitialize = true,
+        BehaveUpdateMotion = function( self, data )
+            local myTbl = entMeta.GetTable( self )
+            if myTbl.IsSeeEnemy then
+                myTbl.TaskComplete( self, "movement_handler" )
+                myTbl.StartTask( self, myTbl.ZAMB_ChaseTask( self ), "i see an enemy!" )
+                return
 
-                else
-                    myTbl.TaskComplete( self, "movement_handler" )
-                    myTbl.StartTask( self, "movement_wander", "i need to wander!" )
-                    return
+            else
+                myTbl.TaskComplete( self, "movement_handler" )
+                myTbl.StartTask( self, "movement_wander", "i need to wander!" )
+                return
 
-                end
-            end,
-        },
-        ["movement_followenemy"] = {
-            OnStart = function( self, data )
-                if not self.isUnstucking then
-                    self:InvalidatePath( "followenemy_OnStart" )
+            end
+        end,
+    },
+    ["movement_followenemy"] = {
+        OnStart = function( self, data )
+            if not self.isUnstucking then
+                self:InvalidatePath( "followenemy_OnStart" )
 
-                end
-                data.startingHealth = entMeta.Health( self )
-            end,
-            BehaveUpdatePriority = function( self, data )
-                local myTbl = entMeta.GetTable( self )
-                local enemy = myTbl.GetEnemy( self )
-                if not IsValid( enemy ) then return end
-                if not myTbl.IsSeeEnemy then return end
+            end
+            data.startingHealth = entMeta.Health( self )
+        end,
+        BehaveUpdatePriority = function( self, data )
+            local myTbl = entMeta.GetTable( self )
+            local enemy = myTbl.GetEnemy( self )
+            if not IsValid( enemy ) then return end
+            if not myTbl.IsSeeEnemy then return end
 
-                if myTbl.primaryPathIsValid( self ) then return end -- we're moving just fine
+            if myTbl.primaryPathIsValid( self ) then return end -- we're moving just fine
 
-                local lostHealth = data.startingHealth - entMeta.Health( self )
-                if lostHealth < 5 then return end
+            local lostHealth = data.startingHealth - entMeta.Health( self )
+            if lostHealth < 5 then return end
 
-                myTbl.TaskFail( self, "movement_followenemy" )
-                myTbl.StartTask( self, "movement_duelenemy_near", { overrideDist = myTbl.DistToEnemy }, "i gotta wake up from my trance!" )
-                self:RestartMotionCoroutine()
+            myTbl.TaskFail( self, "movement_followenemy" )
+            myTbl.StartTask( self, "movement_duelenemy_near", { overrideDist = myTbl.DistToEnemy }, "i gotta wake up from my trance!" )
+            self:RestartMotionCoroutine()
 
-            end,
-            BehaveUpdateMotion = function( self, data )
-                local myTbl = entMeta.GetTable( self )
-                -- intercepts start us here to reach their spot, and ZAMB_StaysOutOfMeleeRange can flip mid chase
-                -- unseen, we keep following, that's how we go and look for them
-                if myTbl.ZAMB_StaysOutOfMeleeRange( self ) and myTbl.IsSeeEnemy then
-                    myTbl.TaskComplete( self, "movement_followenemy" )
-                    myTbl.StartTask( self, "movement_holdrange", "i see them, keeping my distance" )
-                    return
+        end,
+        BehaveUpdateMotion = function( self, data )
+            local myTbl = entMeta.GetTable( self )
+            -- intercepts start us here to reach their spot, and ZAMB_StaysOutOfMeleeRange can flip mid chase
+            -- unseen, we keep following, that's how we go and look for them
+            if myTbl.ZAMB_StaysOutOfMeleeRange( self ) and myTbl.IsSeeEnemy then
+                myTbl.TaskComplete( self, "movement_followenemy" )
+                myTbl.StartTask( self, "movement_holdrange", "i see them, keeping my distance" )
+                return
 
-                end
+            end
 
-                local enemy = myTbl.GetEnemy( self )
-                local validEnemy = IsValid( enemy )
-                local enemyPos = myTbl.EnemyLastPos
-                local aliveOrHp = ( validEnemy and enemy.Alive and enemy:Alive() ) or ( validEnemy and enemy.Health and enemy:Health() > 0 )
-                local goodEnemy = validEnemy and aliveOrHp
-                local toPos = enemyPos
+            local enemy = myTbl.GetEnemy( self )
+            local validEnemy = IsValid( enemy )
+            local enemyPos = myTbl.EnemyLastPos
+            local aliveOrHp = ( validEnemy and enemy.Alive and enemy:Alive() ) or ( validEnemy and enemy.Health and enemy:Health() > 0 )
+            local goodEnemy = validEnemy and aliveOrHp
+            local toPos = enemyPos
 
-                if not myTbl.IsSeeEnemy and data.overridePos then
-                    toPos = data.overridePos
+            if not myTbl.IsSeeEnemy and data.overridePos then
+                toPos = data.overridePos
 
-                end
+            end
 
-                local distToExit = myTbl.DuelEnemyDist
+            local distToExit = myTbl.DuelEnemyDist
+            if myTbl.term_ExpensivePath then
+                distToExit = distToExit * 0.5
+
+            end
+
+            if goodEnemy and myTbl.NothingOrBreakableBetweenEnemy and myTbl.DistToEnemy < distToExit and not myTbl.terminator_HandlingLadder and myTbl.CanMoveRightUpToEnemy( self, enemy ) then
+                myTbl.TaskComplete( self, "movement_followenemy" )
+                myTbl.StartTask( self, "movement_duelenemy_near", "i gotta slash em" )
+                return
+
+            end
+
+            local nextPathAttempt = myTbl.zamb_NextPathAttempt
+
+            if nextPathAttempt < CurTime() and toPos and not data.Unreachable and myTbl.primaryPathInvalidOrOutdated( self, toPos ) then
+                self:InvalidatePath( "followenemy_NewPath" )
+                coroutine_yield()
+                myTbl.zamb_NextPathAttempt = CurTime() + math.Rand( 0.5, 1 )
                 if myTbl.term_ExpensivePath then
-                    distToExit = distToExit * 0.5
+                    myTbl.zamb_NextPathAttempt = CurTime() + math.Rand( 1, 4 )
 
                 end
+                local result = terminator_Extras.getNearestPosOnNav( toPos )
+                local reachable = myTbl.areaIsReachable( self, result.area )
+                if not reachable then data.Unreachable = true return end
 
-                if goodEnemy and myTbl.NothingOrBreakableBetweenEnemy and myTbl.DistToEnemy < distToExit and not myTbl.terminator_HandlingLadder and myTbl.CanMoveRightUpToEnemy( self, enemy ) then
-                    myTbl.TaskComplete( self, "movement_followenemy" )
-                    myTbl.StartTask( self, "movement_duelenemy_near", "i gotta slash em" )
-                    return
+                data.triedToPath = nil
 
-                end
+                if myTbl.HasBrains and ( myTbl.zamb_AlwaysFlank or math.random( 1, 100 ) > 25 ) then
+                    -- split up!
+                    local otherHuntersHalfwayPoint = myTbl.GetOtherHuntersProbableEntrance( self )
+                    local splitUpResult
+                    local splitUpPos
+                    local splitUpBubble
+                    if otherHuntersHalfwayPoint then
+                        splitUpPos = otherHuntersHalfwayPoint
+                        splitUpBubble = self:GetPos():Distance( otherHuntersHalfwayPoint ) * 0.7
+                        splitUpResult = terminator_Extras.getNearestPosOnNav( splitUpPos )
 
-                local nextPathAttempt = myTbl.zamb_NextPathAttempt
-
-                if nextPathAttempt < CurTime() and toPos and not data.Unreachable and myTbl.primaryPathInvalidOrOutdated( self, toPos ) then
-                    self:InvalidatePath( "followenemy_NewPath" )
-                    coroutine_yield()
-                    myTbl.zamb_NextPathAttempt = CurTime() + math.Rand( 0.5, 1 )
-                    if myTbl.term_ExpensivePath then
-                        myTbl.zamb_NextPathAttempt = CurTime() + math.Rand( 1, 4 )
+                    elseif validEnemy and myTbl.zamb_AlwaysFlank then
+                        splitUpPos = enemy:GetPos()
+                        splitUpResult = terminator_Extras.getNearestPosOnNav( splitUpPos )
 
                     end
-                    local result = terminator_Extras.getNearestPosOnNav( toPos )
-                    local reachable = myTbl.areaIsReachable( self, result.area )
-                    if not reachable then data.Unreachable = true return end
 
-                    data.triedToPath = nil
-
-                    if myTbl.HasBrains and ( myTbl.zamb_AlwaysFlank or math.random( 1, 100 ) > 25 ) then
-                        -- split up!
-                        local otherHuntersHalfwayPoint = myTbl.GetOtherHuntersProbableEntrance( self )
-                        local splitUpResult
-                        local splitUpPos
-                        local splitUpBubble
-                        if otherHuntersHalfwayPoint then
-                            splitUpPos = otherHuntersHalfwayPoint
-                            splitUpBubble = self:GetPos():Distance( otherHuntersHalfwayPoint ) * 0.7
-                            splitUpResult = terminator_Extras.getNearestPosOnNav( splitUpPos )
-
-                        elseif validEnemy and myTbl.zamb_AlwaysFlank then
-                            splitUpPos = enemy:GetPos()
-                            splitUpResult = terminator_Extras.getNearestPosOnNav( splitUpPos )
-
-                        end
-
-                        if splitUpResult and myTbl.areaIsReachable( self, splitUpResult.area ) then
-                            -- flank em!
-                            myTbl.SetupFlankingPath( self, enemyPos, splitUpResult.area, splitUpBubble )
-                            data.triedToPath = true
-                            coroutine_yield()
-
-                        end
-                    end
-                    -- flank failed or we're not smart enough to flank
-                    if not myTbl.primaryPathIsValid( self ) then
-                        myTbl.SetupPathShell( self, result.pos )
+                    if splitUpResult and myTbl.areaIsReachable( self, splitUpResult.area ) then
+                        -- flank em!
+                        myTbl.SetupFlankingPath( self, enemyPos, splitUpResult.area, splitUpBubble )
                         data.triedToPath = true
                         coroutine_yield()
 
                     end
-                    if not myTbl.primaryPathIsValid( self ) then
-                        data.overridePos = nil
-                        data.Unreachable = true
-                        return
+                end
+                -- flank failed or we're not smart enough to flank
+                if not myTbl.primaryPathIsValid( self ) then
+                    myTbl.SetupPathShell( self, result.pos )
+                    data.triedToPath = true
+                    coroutine_yield()
 
-                    elseif myTbl.GetPath( self ):GetEnd():Distance( toPos ) > myTbl.DuelEnemyDist then -- path won't get us close, they're unreachable!
-                        self:TaskFail( "movement_followenemy" )
-                        myTbl.StartTask( self, "movement_duelenemy_near", { overrideDist = myTbl.DistToEnemy + myTbl.DuelEnemyDist }, "i cant get to them" )
+                end
+                if not myTbl.primaryPathIsValid( self ) then
+                    data.overridePos = nil
+                    data.Unreachable = true
+                    return
+
+                elseif myTbl.GetPath( self ):GetEnd():Distance( toPos ) > myTbl.DuelEnemyDist then -- path won't get us close, they're unreachable!
+                    self:TaskFail( "movement_followenemy" )
+                    myTbl.StartTask( self, "movement_duelenemy_near", { overrideDist = myTbl.DistToEnemy + myTbl.DuelEnemyDist }, "i cant get to them" )
+                    return
+
+                end
+            end
+
+            coroutine_yield()
+
+            local lookAtGoal = myTbl.zamb_LookAheadWhenRunning or not ( myTbl.IsSeeEnemy and myTbl.HasBrains )
+            local result = self:ControlPath2( lookAtGoal )
+            coroutine_yield()
+
+            if myTbl.Term_Leaps and not myTbl.ZAMB_StaysOutOfMeleeRange( self ) then
+                local leapPreparing = myTbl.TryAndLeapTo( self, myTbl, enemyPos )
+                if leapPreparing then
+                    return
+
+                end
+            end
+
+            if lookAtGoal then
+                myTbl.blockAimingAtEnemy = CurTime() + 0.25
+
+            end
+
+            if false and myTbl.CanBashLockedDoor( self, self:GetPos(), 1000 ) then
+                --self:BashLockedDoor( "movement_followenemy" )
+            elseif not goodEnemy and not myTbl.primaryPathIsValid( self ) and data.triedToPath then
+                myTbl.TaskFail( self, "movement_followenemy" )
+                myTbl.StartTask( self, "movement_wander", "i cant get to them/no enemy" )
+                data.overridePos = nil
+
+            elseif IsValid( enemy ) and enemy:WaterLevel() >= 1 and not enemy:OnGround() and self:WaterLevel() >= 2 then
+                myTbl.TaskComplete( self, "movement_followenemy" )
+                myTbl.StartTask( self, "movement_duelenemy_near", "they're swimming and im in the water!" )
+
+            elseif not myTbl.primaryPathIsValid( self ) and data.Unreachable then
+                coroutine_yield()
+                data.overridePos = nil
+                local justDuel = myTbl.zamb_JustTryDuelingUnreachable or 0
+                if justDuel > CurTime() then
+                    if not myTbl.HasBrains or ( math.random( 0, 100 ) < 50 and myTbl.CanMoveRightUpToEnemy( self, enemy ) ) then
+                        myTbl.ReallyAnger( self, 25 )
+                        myTbl.TaskComplete( self, "movement_followenemy" )
+                        myTbl.StartTask( self, "movement_duelenemy_near", { overrideDist = myTbl.DistToEnemy + 500 }, "i cant get to them and i tried frenzying" )
+
+                    else
+                        myTbl.Anger( self, 25 )
+                        myTbl.TaskFail( self, "movement_followenemy" )
+                        myTbl.StartTask( self, "movement_wander", "i cant get to them and i tried frenzying" )
+
+                    end
+                elseif math.random( 1, 100 ) < 50 or myTbl.IsReallyAngry( self ) then
+                    myTbl.TaskFail( self, "movement_followenemy" )
+                    myTbl.StartTask( self, "movement_frenzy", "i cant get to them" )
+                    myTbl.zamb_JustTryDuelingUnreachable = CurTime() + math.random( 1, 15 )
+
+                else
+                    myTbl.Anger( self, 5 )
+                    myTbl.TaskFail( self, "movement_followenemy" )
+                    myTbl.StartTask( self, "movement_wander", "i cant get to them" )
+
+                end
+            elseif result or ( not goodEnemy and self:GetRangeTo( self:GetPath():GetEnd() ) < 150 ) then
+                data.overridePos = nil
+                if not myTbl.IsSeeEnemy then
+                    myTbl.TaskFail( self, "movement_followenemy" )
+                    myTbl.StartTask( self, "movement_wander", "got there, but no enemy" )
+
+                end
+            end
+        end,
+    },
+    -- For zamb_StayOutOfMeleeRange zambies, stays between zamb_HoldRangeMin and zamb_HoldRangeMax of the enemy.
+    -- Backs off when they're too close, stops while ZAMB_CanHoldRangeHere, closes in otherwise.
+    -- zamb_StayOutOfMeleeRangeUnlessPushed zambies don't back off, ZAMB_StaysOutOfMeleeRange goes false and they leave to fight.
+    ["movement_holdrange"] = {
+        OnStart = function( self, _data )
+            if not self.isUnstucking then
+                self:InvalidatePath( "holdrange_OnStart" )
+
+            end
+        end,
+        BehaveUpdateMotion = function( self, data )
+            local myTbl = entMeta.GetTable( self )
+            local enemy = myTbl.GetEnemy( self )
+            if not IsValid( enemy ) then
+                myTbl.TaskComplete( self, "movement_holdrange" )
+                myTbl.StartTask( self, "movement_handler", "no range to hold" )
+                return
+
+            end
+            if not myTbl.ZAMB_StaysOutOfMeleeRange( self ) then
+                myTbl.TaskComplete( self, "movement_holdrange" )
+                myTbl.StartTask( self, myTbl.ZAMB_ChaseTask( self ), "not keeping my distance" )
+                return
+
+            end
+
+            if myTbl.IsSeeEnemy and myTbl.DistToEnemy < myTbl.zamb_HoldRangeMin and not myTbl.zamb_StayOutOfMeleeRangeUnlessPushed then
+                data.holding = nil
+                myTbl.ZAMB_HoldRangeBackOff( self, myTbl, data, enemy:GetPos() )
+                return
+
+            end
+            data.backOffPos = nil
+
+            if myTbl.ZAMB_CanHoldRangeHere( self ) then
+                if not data.holding then
+                    data.holding = true
+                    myTbl.InvalidatePath( self, "holding my range" )
+
+                end
+                myTbl.RunTask( self, "NotReallyStuck" )
+                return
+
+            end
+            data.holding = nil
+
+            -- close in on where we last saw them
+            local enemyPos = myTbl.EnemyLastPos
+            if not enemyPos then
+                myTbl.TaskFail( self, "movement_holdrange" )
+                myTbl.StartTask( self, "movement_wander", "no idea where they are" )
+                return
+
+            end
+            if myTbl.primaryPathInvalidOrOutdated( self, enemyPos ) then
+                if myTbl.zamb_NextPathAttempt > CurTime() then
+                    coroutine_yield( terminator_Extras.BOT_COROUTINE_RESULTS.WAIT )
+                    return
+
+                end
+                myTbl.zamb_NextPathAttempt = CurTime() + math.Rand( 0.5, 1 )
+
+                local result = terminator_Extras.getNearestPosOnNav( enemyPos )
+                if myTbl.areaIsReachable( self, result.area ) then
+                    myTbl.SetupPathShell( self, result.pos )
+                    coroutine_yield()
+
+                end
+                if not myTbl.primaryPathIsValid( self ) then
+                    myTbl.TaskFail( self, "movement_holdrange" )
+                    myTbl.StartTask( self, "movement_wander", "i cant get in range of them" )
+                    return
+
+                end
+            end
+
+            if myTbl.TryLeapAlongPath( self, myTbl, data ) then return end
+            local lookAtGoal = myTbl.zamb_LookAheadWhenRunning or not ( myTbl.IsSeeEnemy and myTbl.HasBrains )
+            local reached = myTbl.ControlPath2( self, lookAtGoal )
+            if reached and not myTbl.IsSeeEnemy then
+                myTbl.TaskComplete( self, "movement_holdrange" )
+                myTbl.StartTask( self, "movement_wander", "got there, but they're gone" )
+
+            end
+        end,
+    },
+    ["movement_duelenemy_near"] = {
+        OnStart = function( self, data )
+            data.badCount = 0
+        end,
+        BehaveUpdateMotion = function( self, data )
+            local myTbl = entMeta.GetTable( self )
+            -- checked here, not at the many places that start dueling
+            if myTbl.ZAMB_StaysOutOfMeleeRange( self ) then
+                myTbl.TaskComplete( self, "movement_duelenemy_near" )
+                myTbl.StartTask( self, myTbl.ZAMB_ChaseTask( self ), "i stay out of melee range" )
+                return
+
+            end
+
+            local enemy = myTbl.GetEnemy( self )
+            local validEnemy = IsValid( enemy )
+            local enemyPos = myTbl.EnemyLastPos
+            local aliveOrHp = ( validEnemy and enemy.Alive and enemy:Alive() ) or ( validEnemy and enemy.Health and enemy:Health() > 0 )
+            local goodEnemy = validEnemy and aliveOrHp
+            local maxDuelDist = data.overrideDist or myTbl.DuelEnemyDist + 100
+            local waterFight = validEnemy and self:WaterLevel() >= 3 and enemy:GetPos().z - self:GetPos().z > 0
+
+            local badAdd = 0
+
+            if not myTbl.NothingOrBreakableBetweenEnemy and myTbl.GetCurrentSpeed( self ) <= 5 then
+                badAdd = badAdd + 5
+
+            end
+            if not myTbl.IsSeeEnemy and not myTbl.NothingOrBreakableBetweenEnemy then
+                badAdd = badAdd + 1
+
+            end
+            if goodEnemy and self:GetRangeTo( enemyPos ) > maxDuelDist then
+                badAdd = badAdd + 2
+            end
+            if not goodEnemy then
+                badAdd = badAdd + 2
+
+            end
+
+            if badAdd then
+                data.badCount = data.badCount + badAdd
+
+            else
+                data.badCount = 0
+
+            end
+            coroutine_yield()
+
+            if data.badCount > 25 or not aliveOrHp then
+                coroutine_yield()
+                local propInMyWay = ( myTbl.IsSeeEnemy and not myTbl.NothingOrBreakableBetweenEnemy ) and ( math.random( 1, 100 ) < 75 or myTbl.IsReallyAngry( self ) )
+                local propInMyWay2 = IsValid( myTbl.GetCachedDisrespector( self ) ) and myTbl.IsReallyAngry( self )
+                if propInMyWay or propInMyWay2 then
+                    local blocker = myTbl.LastShootBlocker
+                    -- blocker is ANOTHER ZOMBIE!
+                    -- we're horde-ing all over some enemy, not gonna get bored!
+                    if IsValid( blocker ) and blocker.isTerminatorHunterChummy and blocker.isTerminatorHunterChummy == myTbl.isTerminatorHunterChummy then
+                        data.badCount = -50
                         return
 
                     end
+                    myTbl.TaskComplete( self, "movement_duelenemy_near" )
+                    myTbl.StartTask( self, "movement_frenzy", "got bored" )
+                    return
+
+                else
+                    myTbl.TaskComplete( self, "movement_duelenemy_near" )
+                    myTbl.StartTask( self, myTbl.ZAMB_ChaseTask( self ), "got bored" )
+                    return
+
+                end
+            elseif validEnemy then -- the dueling in question
+                if waterFight and self.loco:IsOnGround() then
+                    self:StartSwimming()
+
+                end
+                coroutine_yield()
+                if not IsValid( enemy ) then return end
+
+                -- default, just run up to enemy
+                local gotoPos = enemyPos
+                local angy = myTbl.IsAngry( self )
+
+                -- if we mad though, predict where they will go, and surprise them
+                if myTbl.HasBrains and angy and enemy.GetAimVector then
+                    local flat = enemy:GetAimVector()
+                    flat.z = 0
+                    flat:Normalize()
+                    gotoPos = enemyPos + -flat
+
+                elseif angy then
+                    local enemVel = enemy:GetVelocity()
+                    enemVel.z = enemVel.z * 0.15
+                    local velProduct = math.Clamp( enemVel:Length() * 1.4, 0, myTbl.DistToEnemy * 0.8 )
+                    local offset = enemVel:GetNormalized() * velProduct
+
+                    -- determine where player CAN go
+                    -- dont build path to somewhere behind walls
+                    local mymins, mymaxs = self:GetSafeCollisionBounds()
+                    mymins = mymins * 0.5
+                    mymaxs = mymaxs * 0.5
+
+                    local pathHull = {}
+                    pathHull.start = enemyPos
+                    pathHull.endpos = enemyPos + offset
+                    pathHull.mask = MASK_SOLID_BRUSHONLY
+                    pathHull.mins = mymins
+                    pathHull.maxs = mymaxs
+
+                    local whereToInterceptTr = util.TraceHull( pathHull )
+                    gotoPos = whereToInterceptTr.HitPos
+
                 end
 
-                coroutine_yield()
+                gotoPos = gotoPos + VectorRand() * 15
 
-                local lookAtGoal = myTbl.zamb_LookAheadWhenRunning or not ( myTbl.IsSeeEnemy and myTbl.HasBrains )
-                local result = self:ControlPath2( lookAtGoal )
+                --debugoverlay.Cross( gotoPos, 10, 1, Color( 255,255,0 ) )
                 coroutine_yield()
+                if myTbl.Term_Leaps and myTbl.DistToEnemy > myTbl.DuelEnemyDist * 0.5 then
+                    local leapPos = gotoPos
+                    if myTbl.HasBrains then
+                        leapPos = enemyPos + enemy:GetVelocity() * 1
 
-                if myTbl.Term_Leaps and not myTbl.ZAMB_StaysOutOfMeleeRange( self ) then
-                    local leapPreparing = myTbl.TryAndLeapTo( self, myTbl, enemyPos )
+                    end
+                    local leapPreparing = myTbl.TryAndLeapTo( self, myTbl, leapPos )
                     if leapPreparing then
                         return
 
                     end
                 end
+                myTbl.GotoPosSimple( self, myTbl, gotoPos, 35 )
 
-                if lookAtGoal then
-                    myTbl.blockAimingAtEnemy = CurTime() + 0.25
+            end
+        end,
+    },
 
-                end
+    ["movement_frenzy"] = { -- break props!
+        OnStart = function( self, data )
+            data.quitCount = 0
+            data.currentFrenzyFocus = nil
+            data.startingBoredom = 0
+            data.maxDist = 500
+            data.everFocused = nil
+            data.validBeatup = nil
+            data.startedWithEnemy = self.IsSeeEnemy
+            data.nextDuelQuit = CurTime() + math.Rand( 4, 12 )
+        end,
+        EnemyFound = function( self, data ) -- break our trance
+            local myTbl = entMeta.GetTable( self )
+            if data.startedWithEnemy then return end
+            if not myTbl.IsSeeEnemy then return end
+            if myTbl.DistToEnemy > myTbl.DuelEnemyDist * 2 then return end
 
-                if false and myTbl.CanBashLockedDoor( self, self:GetPos(), 1000 ) then
-                    --self:BashLockedDoor( "movement_followenemy" )
-                elseif not goodEnemy and not myTbl.primaryPathIsValid( self ) and data.triedToPath then
-                    myTbl.TaskFail( self, "movement_followenemy" )
-                    myTbl.StartTask( self, "movement_wander", "i cant get to them/no enemy" )
-                    data.overridePos = nil
+            self:TaskComplete( "movement_frenzy" )
+            self:StartTask( "movement_handler", "i found an enemy!" )
+            self:RestartMotionCoroutine()
 
-                elseif IsValid( enemy ) and enemy:WaterLevel() >= 1 and not enemy:OnGround() and self:WaterLevel() >= 2 then
-                    myTbl.TaskComplete( self, "movement_followenemy" )
-                    myTbl.StartTask( self, "movement_duelenemy_near", "they're swimming and im in the water!" )
+        end,
+        BehaveUpdatePriority = function( self, data )
+            if data.nextDuelQuit > CurTime() then return end
+            local myTbl = entMeta.GetTable( self )
 
-                elseif not myTbl.primaryPathIsValid( self ) and data.Unreachable then
-                    coroutine_yield()
-                    data.overridePos = nil
-                    local justDuel = myTbl.zamb_JustTryDuelingUnreachable or 0
-                    if justDuel > CurTime() then
-                        if not myTbl.HasBrains or ( math.random( 0, 100 ) < 50 and myTbl.CanMoveRightUpToEnemy( self, enemy ) ) then
-                            myTbl.ReallyAnger( self, 25 )
-                            myTbl.TaskComplete( self, "movement_followenemy" )
-                            myTbl.StartTask( self, "movement_duelenemy_near", { overrideDist = myTbl.DistToEnemy + 500 }, "i cant get to them and i tried frenzying" )
+            if not myTbl.IsSeeEnemy then return end
+            if myTbl.DistToEnemy > myTbl.DuelEnemyDist then return end
+            if myTbl.primaryPathIsValid( self ) then return end -- path is good, dont need to end early
 
-                        else
-                            myTbl.Anger( self, 25 )
-                            myTbl.TaskFail( self, "movement_followenemy" )
-                            myTbl.StartTask( self, "movement_wander", "i cant get to them and i tried frenzying" )
+            myTbl.TaskComplete( self, "movement_frenzy" )
+            myTbl.StartTask( self, "movement_duelenemy_near", "i see an enemy!" )
+            self:RestartMotionCoroutine()
 
-                        end
-                    elseif math.random( 1, 100 ) < 50 or myTbl.IsReallyAngry( self ) then
-                        myTbl.TaskFail( self, "movement_followenemy" )
-                        myTbl.StartTask( self, "movement_frenzy", "i cant get to them" )
-                        myTbl.zamb_JustTryDuelingUnreachable = CurTime() + math.random( 1, 15 )
+        end,
+        BehaveUpdateMotion = function( self, data )
+            local myTbl = entMeta.GetTable( self )
+            local focus = data.currentFrenzyFocus
+            local validFocus = IsValid( focus )
+            local maxDist = data.maxDist
+            if not validFocus then
+                local bestScore = 0
+                for _, curr in ipairs( myTbl.awarenessSubstantialStuff ) do
+                    if not IsValid( curr ) then continue end -- this tbl is usually outdated
+                    local currsTbl = entMeta.GetTable( curr )
+                    if currsTbl.zamb_NeverFrenzyCurious then continue end
+                    if currsTbl.isTerminatorHunterChummy and currsTbl.isTerminatorHunterChummy == myTbl.isTerminatorHunterChummy then continue end
 
-                    else
-                        myTbl.Anger( self, 5 )
-                        myTbl.TaskFail( self, "movement_followenemy" )
-                        myTbl.StartTask( self, "movement_wander", "i cant get to them" )
+                    local range = self:GetRangeTo( curr )
+                    if range > maxDist then continue end
 
-                    end
-                elseif result or ( not goodEnemy and self:GetRangeTo( self:GetPath():GetEnd() ) < 150 ) then
-                    data.overridePos = nil
-                    if not myTbl.IsSeeEnemy then
-                        myTbl.TaskFail( self, "movement_followenemy" )
-                        myTbl.StartTask( self, "movement_wander", "got there, but no enemy" )
-
-                    end
-                end
-            end,
-        },
-        -- For zamb_StayOutOfMeleeRange zambies, stays between zamb_HoldRangeMin and zamb_HoldRangeMax of the enemy.
-        -- Backs off when they're too close, stops while ZAMB_CanHoldRangeHere, closes in otherwise.
-        -- zamb_StayOutOfMeleeRangeUnlessPushed zambies don't back off, ZAMB_StaysOutOfMeleeRange goes false and they leave to fight.
-        ["movement_holdrange"] = {
-            OnStart = function( self, _data )
-                if not self.isUnstucking then
-                    self:InvalidatePath( "holdrange_OnStart" )
-
-                end
-            end,
-            BehaveUpdateMotion = function( self, data )
-                local myTbl = entMeta.GetTable( self )
-                local enemy = myTbl.GetEnemy( self )
-                if not IsValid( enemy ) then
-                    myTbl.TaskComplete( self, "movement_holdrange" )
-                    myTbl.StartTask( self, "movement_handler", "no range to hold" )
-                    return
-
-                end
-                if not myTbl.ZAMB_StaysOutOfMeleeRange( self ) then
-                    myTbl.TaskComplete( self, "movement_holdrange" )
-                    myTbl.StartTask( self, myTbl.ZAMB_ChaseTask( self ), "not keeping my distance" )
-                    return
-
-                end
-
-                if myTbl.IsSeeEnemy and myTbl.DistToEnemy < myTbl.zamb_HoldRangeMin and not myTbl.zamb_StayOutOfMeleeRangeUnlessPushed then
-                    data.holding = nil
-                    myTbl.ZAMB_HoldRangeBackOff( self, myTbl, data, enemy:GetPos() )
-                    return
-
-                end
-                data.backOffPos = nil
-
-                if myTbl.ZAMB_CanHoldRangeHere( self ) then
-                    if not data.holding then
-                        data.holding = true
-                        myTbl.InvalidatePath( self, "holding my range" )
-
-                    end
-                    myTbl.RunTask( self, "NotReallyStuck" )
-                    return
-
-                end
-                data.holding = nil
-
-                -- close in on where we last saw them
-                local enemyPos = myTbl.EnemyLastPos
-                if not enemyPos then
-                    myTbl.TaskFail( self, "movement_holdrange" )
-                    myTbl.StartTask( self, "movement_wander", "no idea where they are" )
-                    return
-
-                end
-                if myTbl.primaryPathInvalidOrOutdated( self, enemyPos ) then
-                    if myTbl.zamb_NextPathAttempt > CurTime() then
-                        coroutine_yield( terminator_Extras.BOT_COROUTINE_RESULTS.WAIT )
-                        return
-
-                    end
-                    myTbl.zamb_NextPathAttempt = CurTime() + math.Rand( 0.5, 1 )
-
-                    local result = terminator_Extras.getNearestPosOnNav( enemyPos )
-                    if myTbl.areaIsReachable( self, result.area ) then
-                        myTbl.SetupPathShell( self, result.pos )
-                        coroutine_yield()
-
-                    end
-                    if not myTbl.primaryPathIsValid( self ) then
-                        myTbl.TaskFail( self, "movement_holdrange" )
-                        myTbl.StartTask( self, "movement_wander", "i cant get in range of them" )
-                        return
+                    local currsBoredom = myTbl.frenzyBoredomEnts[ curr ] or 1
+                    local entsBoredom = currsTbl.zamb_entsBoredom or 0
+                    local boredom = currsBoredom + entsBoredom
+                    local score = math.max( maxDist - range, 0 )
+                    score = score / boredom
+                    if score > bestScore then
+                        data.currentFrenzyFocus = curr
+                        data.startingBoredom = boredom
 
                     end
                 end
-
-                if myTbl.TryLeapAlongPath( self, myTbl, data ) then return end
-                local lookAtGoal = myTbl.zamb_LookAheadWhenRunning or not ( myTbl.IsSeeEnemy and myTbl.HasBrains )
-                local reached = myTbl.ControlPath2( self, lookAtGoal )
-                if reached and not myTbl.IsSeeEnemy then
-                    myTbl.TaskComplete( self, "movement_holdrange" )
-                    myTbl.StartTask( self, "movement_wander", "got there, but they're gone" )
-
-                end
-            end,
-        },
-        ["movement_duelenemy_near"] = {
-            OnStart = function( self, data )
-                data.badCount = 0
-            end,
-            BehaveUpdateMotion = function( self, data )
-                local myTbl = entMeta.GetTable( self )
-                -- checked here, not at the many places that start dueling
-                if myTbl.ZAMB_StaysOutOfMeleeRange( self ) then
-                    myTbl.TaskComplete( self, "movement_duelenemy_near" )
-                    myTbl.StartTask( self, myTbl.ZAMB_ChaseTask( self ), "i stay out of melee range" )
-                    return
-
-                end
-
-                local enemy = myTbl.GetEnemy( self )
-                local validEnemy = IsValid( enemy )
-                local enemyPos = myTbl.EnemyLastPos
-                local aliveOrHp = ( validEnemy and enemy.Alive and enemy:Alive() ) or ( validEnemy and enemy.Health and enemy:Health() > 0 )
-                local goodEnemy = validEnemy and aliveOrHp
-                local maxDuelDist = data.overrideDist or myTbl.DuelEnemyDist + 100
-                local waterFight = validEnemy and self:WaterLevel() >= 3 and enemy:GetPos().z - self:GetPos().z > 0
-
-                local badAdd = 0
-
-                if not myTbl.NothingOrBreakableBetweenEnemy and myTbl.GetCurrentSpeed( self ) <= 5 then
-                    badAdd = badAdd + 5
-
-                end
-                if not myTbl.IsSeeEnemy and not myTbl.NothingOrBreakableBetweenEnemy then
-                    badAdd = badAdd + 1
-
-                end
-                if goodEnemy and self:GetRangeTo( enemyPos ) > maxDuelDist then
-                    badAdd = badAdd + 2
-                end
-                if not goodEnemy then
-                    badAdd = badAdd + 2
-
-                end
-
-                if badAdd then
-                    data.badCount = data.badCount + badAdd
+                if IsValid( data.currentFrenzyFocus ) and bestScore > 10 then
+                    data.everFocused = true
+                    --debugoverlay.Text( data.currentFrenzyFocus, tostring( bestScore ), 5, false )
+                    data.maxDist = 500
+                    validFocus = true
+                    focus = data.currentFrenzyFocus
 
                 else
-                    data.badCount = 0
+                    data.maxDist = data.maxDist + 100
 
                 end
-                coroutine_yield()
+            end
 
-                if data.badCount > 25 or not aliveOrHp then
-                    coroutine_yield()
-                    local propInMyWay = ( myTbl.IsSeeEnemy and not myTbl.NothingOrBreakableBetweenEnemy ) and ( math.random( 1, 100 ) < 75 or myTbl.IsReallyAngry( self ) )
-                    local propInMyWay2 = IsValid( myTbl.GetCachedDisrespector( self ) ) and myTbl.IsReallyAngry( self )
-                    if propInMyWay or propInMyWay2 then
-                        local blocker = myTbl.LastShootBlocker
-                        -- blocker is ANOTHER ZOMBIE!
-                        -- we're horde-ing all over some enemy, not gonna get bored!
-                        if IsValid( blocker ) and blocker.isTerminatorHunterChummy and blocker.isTerminatorHunterChummy == myTbl.isTerminatorHunterChummy then
-                            data.badCount = -50
-                            return
+            local boredToQuit = data.startingBoredom
+            local boredAdd = 1
+            local quitAdd = 0
+            if myTbl.NothingOrBreakableBetweenEnemy then
+                quitAdd = quitAdd + 5
 
-                        end
-                        myTbl.TaskComplete( self, "movement_duelenemy_near" )
-                        myTbl.StartTask( self, "movement_frenzy", "got bored" )
-                        return
-
-                    else
-                        myTbl.TaskComplete( self, "movement_duelenemy_near" )
-                        myTbl.StartTask( self, myTbl.ZAMB_ChaseTask( self ), "got bored" )
-                        return
-
-                    end
-                elseif validEnemy then -- the dueling in question
-                    if waterFight and self.loco:IsOnGround() then
-                        self:StartSwimming()
-
-                    end
-                    coroutine_yield()
-                    if not IsValid( enemy ) then return end
-
-                    -- default, just run up to enemy
-                    local gotoPos = enemyPos
-                    local angy = myTbl.IsAngry( self )
-
-                    -- if we mad though, predict where they will go, and surprise them
-                    if myTbl.HasBrains and angy and enemy.GetAimVector then
-                        local flat = enemy:GetAimVector()
-                        flat.z = 0
-                        flat:Normalize()
-                        gotoPos = enemyPos + -flat
-
-                    elseif angy then
-                        local enemVel = enemy:GetVelocity()
-                        enemVel.z = enemVel.z * 0.15
-                        local velProduct = math.Clamp( enemVel:Length() * 1.4, 0, myTbl.DistToEnemy * 0.8 )
-                        local offset = enemVel:GetNormalized() * velProduct
-
-                        -- determine where player CAN go
-                        -- dont build path to somewhere behind walls
-                        local mymins, mymaxs = self:GetSafeCollisionBounds()
-                        mymins = mymins * 0.5
-                        mymaxs = mymaxs * 0.5
-
-                        local pathHull = {}
-                        pathHull.start = enemyPos
-                        pathHull.endpos = enemyPos + offset
-                        pathHull.mask = MASK_SOLID_BRUSHONLY
-                        pathHull.mins = mymins
-                        pathHull.maxs = mymaxs
-
-                        local whereToInterceptTr = util.TraceHull( pathHull )
-                        gotoPos = whereToInterceptTr.HitPos
-
-                    end
-
-                    gotoPos = gotoPos + VectorRand() * 15
-
-                    --debugoverlay.Cross( gotoPos, 10, 1, Color( 255,255,0 ) )
-                    coroutine_yield()
-                    if myTbl.Term_Leaps and myTbl.DistToEnemy > myTbl.DuelEnemyDist * 0.5 then
-                        local leapPos = gotoPos
-                        if myTbl.HasBrains then
-                            leapPos = enemyPos + enemy:GetVelocity() * 1
-
-                        end
-                        local leapPreparing = myTbl.TryAndLeapTo( self, myTbl, leapPos )
-                        if leapPreparing then
-                            return
-
-                        end
-                    end
-                    myTbl.GotoPosSimple( self, myTbl, gotoPos, 35 )
-
-                end
-            end,
-        },
-
-        ["movement_frenzy"] = { -- break props!
-            OnStart = function( self, data )
-                data.quitCount = 0
-                data.currentFrenzyFocus = nil
-                data.startingBoredom = 0
-                data.maxDist = 500
-                data.everFocused = nil
-                data.validBeatup = nil
-                data.startedWithEnemy = self.IsSeeEnemy
-                data.nextDuelQuit = CurTime() + math.Rand( 4, 12 )
-            end,
-            EnemyFound = function( self, data ) -- break our trance
-                local myTbl = entMeta.GetTable( self )
-                if data.startedWithEnemy then return end
-                if not myTbl.IsSeeEnemy then return end
-                if myTbl.DistToEnemy > myTbl.DuelEnemyDist * 2 then return end
-
-                self:TaskComplete( "movement_frenzy" )
-                self:StartTask( "movement_handler", "i found an enemy!" )
-                self:RestartMotionCoroutine()
-
-            end,
-            BehaveUpdatePriority = function( self, data )
-                if data.nextDuelQuit > CurTime() then return end
-                local myTbl = entMeta.GetTable( self )
-
-                if not myTbl.IsSeeEnemy then return end
-                if myTbl.DistToEnemy > myTbl.DuelEnemyDist then return end
-                if myTbl.primaryPathIsValid( self ) then return end -- path is good, dont need to end early
-
-                myTbl.TaskComplete( self, "movement_frenzy" )
-                myTbl.StartTask( self, "movement_duelenemy_near", "i see an enemy!" )
-                self:RestartMotionCoroutine()
-
-            end,
-            BehaveUpdateMotion = function( self, data )
-                local myTbl = entMeta.GetTable( self )
-                local focus = data.currentFrenzyFocus
-                local validFocus = IsValid( focus )
-                local maxDist = data.maxDist
-                if not validFocus then
-                    local bestScore = 0
-                    for _, curr in ipairs( myTbl.awarenessSubstantialStuff ) do
-                        if not IsValid( curr ) then continue end -- this tbl is usually outdated
-                        local currsTbl = entMeta.GetTable( curr )
-                        if currsTbl.zamb_NeverFrenzyCurious then continue end
-                        if currsTbl.isTerminatorHunterChummy and currsTbl.isTerminatorHunterChummy == myTbl.isTerminatorHunterChummy then continue end
-
-                        local range = self:GetRangeTo( curr )
-                        if range > maxDist then continue end
-
-                        local currsBoredom = myTbl.frenzyBoredomEnts[ curr ] or 1
-                        local entsBoredom = currsTbl.zamb_entsBoredom or 0
-                        local boredom = currsBoredom + entsBoredom
-                        local score = math.max( maxDist - range, 0 )
-                        score = score / boredom
-                        if score > bestScore then
-                            data.currentFrenzyFocus = curr
-                            data.startingBoredom = boredom
-
-                        end
-                    end
-                    if IsValid( data.currentFrenzyFocus ) and bestScore > 10 then
-                        data.everFocused = true
-                        --debugoverlay.Text( data.currentFrenzyFocus, tostring( bestScore ), 5, false )
-                        data.maxDist = 500
-                        validFocus = true
-                        focus = data.currentFrenzyFocus
-
-                    else
-                        data.maxDist = data.maxDist + 100
-
-                    end
-                end
-
-                local boredToQuit = data.startingBoredom
-                local boredAdd = 1
-                local quitAdd = 0
-                if myTbl.NothingOrBreakableBetweenEnemy then
-                    quitAdd = quitAdd + 5
-
-                end
-                if not validFocus then
-                    if data.everFocused then
-                        quitAdd = quitAdd + 10
-
-                    else
-                        quitAdd = quitAdd + 50
-
-                    end
-                else
-                    boredToQuit = boredToQuit + 25
-
-                    local memory = myTbl.getMemoryOfObject( myTbl, self, focus )
-                    if not data.validBeatup then
-                        boredAdd = boredAdd + 5
-
-                    elseif memory == MEMORY_BREAKABLE then
-                        quitAdd = quitAdd + -1
-                        boredAdd = 0.1
-                        boredToQuit = boredToQuit + 50
-
-                    elseif memory == MEMORY_VOLATILE and not myTbl.IsReallyAngry( self ) then -- anger clouds "judgement"
-                        boredAdd = boredAdd + 10
-                        quitAdd = quitAdd + -1
-                        boredToQuit = boredToQuit + 25
-
-                    else
-                        quitAdd = quitAdd + 1
-                        boredAdd = boredAdd + 1
-
-                    end
-                    local obj = focus:GetPhysicsObject()
-                    if IsValid( obj ) and not obj:IsMotionEnabled() then
-                        boredAdd = boredAdd + 1
-                        local old = focus.zamb_entsBoredom or 0
-                        focus.zamb_entsBoredom = old + 0.1
-
-                    end
-
-                    local oldBored = myTbl.frenzyBoredomEnts[ focus ] or 0
-                    myTbl.frenzyBoredomEnts[ focus ] = math.Clamp( oldBored + boredAdd, 0, math.huge )
-                    if myTbl.frenzyBoredomEnts[ focus ] > boredToQuit then
-                        data.currentFrenzyFocus = nil
-                        return
-
-                    end
-                end
-
-                local enemy = myTbl.GetEnemy( self )
-                local validEnemy = IsValid( enemy )
-                local aliveOrHp = ( validEnemy and enemy.Alive and enemy:Alive() ) or ( validEnemy and entMeta.Health( enemy ) > 0 )
-                local goodEnemy = validEnemy and aliveOrHp
-
-                local enemyIsReachable
-                if goodEnemy then
-                    local result = terminator_Extras.getNearestPosOnNav( enemy:GetPos() )
-                    enemyIsReachable = myTbl.areaIsReachable( self, result.area )
-                end
-
-                if enemyIsReachable then
+            end
+            if not validFocus then
+                if data.everFocused then
                     quitAdd = quitAdd + 10
 
-                end
-
-                data.quitCount = math.Clamp( data.quitCount + quitAdd, 0, math.huge )
-
-                if data.quitCount > 100 then
-                    if myTbl.IsSeeEnemy then
-                        myTbl.TaskComplete( self, "movement_frenzy" )
-                        myTbl.StartTask( self, myTbl.ZAMB_ChaseTask( self ), "got bored" )
-                        return
-
-                    else
-                        myTbl.TaskComplete( self, "movement_frenzy" )
-                        myTbl.StartTask( self, "movement_wander", "got bored" )
-                        return
-
-                    end
                 else
-                    if not myTbl.primaryPathIsValid( self ) and myTbl.zamb_NextPathAttempt > CurTime() then
-                        coroutine_yield( terminator_Extras.BOT_COROUTINE_RESULTS.WAIT )
-
-                    else
-                        data.validBeatup = myTbl.beatUpEnt( self, myTbl, focus )
-
-                    end
-                end
-            end,
-        },
-
-        -- complex wander, preserves areas already explored, makes bot cross entire map pretty much
-        ["movement_wander"] = {
-            OnStart = function( self, data )
-                local myTbl = entMeta.GetTable( self )
-                local lastInterceptTry = myTbl.nextInterceptTry or 0
-                myTbl.nextInterceptTry = math.max( CurTime() + 1, lastInterceptTry + 1 )
-                if not myTbl.isUnstucking then
-                    myTbl.InvalidatePath( self, "wander_OnStart" )
-                end
-                data.nextDuelQuit = CurTime() + math.Rand( 4, 12 )
-            end,
-            EnemyFound = function( self, data ) -- break our trance
-                local myTbl = entMeta.GetTable( self )
-                if not myTbl.IsSeeEnemy then return end
-                if myTbl.DistToEnemy > myTbl.DuelEnemyDist * 4 then return end
-
-                self:TaskComplete( "movement_wander" )
-                self:StartTask( "movement_handler", "i found an enemy!" )
-                self:RestartMotionCoroutine()
-
-            end,
-            BehaveUpdatePriority = function( self, data )
-                if data.nextDuelQuit > CurTime() then return end
-                local myTbl = entMeta.GetTable( self )
-
-                if not myTbl.IsSeeEnemy then return end
-                if myTbl.DistToEnemy > myTbl.DuelEnemyDist then return end
-                if myTbl.primaryPathIsValid( self ) then return end -- path is good, dont need to end early
-
-                myTbl.TaskComplete( self, "movement_wander" )
-                myTbl.StartTask( self, "movement_duelenemy_near", "i see an enemy!" )
-                self:RestartMotionCoroutine()
-
-            end,
-            BehaveUpdateMotion = function( self, data )
-                local myTbl = entMeta.GetTable( self )
-                local enemy = myTbl.GetEnemy( self )
-                local validEnemy = IsValid( enemy )
-                local aliveOrHp = ( validEnemy and enemy.Alive and enemy:Alive() ) or ( validEnemy and enemy.Health and enemy:Health() > 0 )
-                local goodEnemy = validEnemy and aliveOrHp
-                coroutine_yield()
-
-                local enemyIsReachable
-                if goodEnemy then
-                    local result = terminator_Extras.getNearestPosOnNav( enemy:GetPos() )
-                    enemyIsReachable = myTbl.areaIsReachable( self, result.area )
+                    quitAdd = quitAdd + 50
 
                 end
-                coroutine_yield()
+            else
+                boredToQuit = boredToQuit + 25
 
-                local nextPathAttempt = myTbl.zamb_NextPathAttempt
+                local memory = myTbl.getMemoryOfObject( myTbl, self, focus )
+                if not data.validBeatup then
+                    boredAdd = boredAdd + 5
 
-                if not data.toPos and nextPathAttempt < CurTime() then
-                    -- before we spend anything on a path
-                    if myTbl.ZAMB_WantsToFollowRot( self, myTbl ) then
-                        myTbl.TaskComplete( self, "movement_wander" )
-                        myTbl.StartTask( self, "movement_rotsmell", "i smell something" )
-                        return
+                elseif memory == MEMORY_BREAKABLE then
+                    quitAdd = quitAdd + -1
+                    boredAdd = 0.1
+                    boredToQuit = boredToQuit + 50
 
-                    end
-                    coroutine_yield()
-                    myTbl.zamb_NextPathAttempt = CurTime() + math.Rand( 0.5, 1 )
-                    if myTbl.term_ExpensivePath then
-                        myTbl.zamb_NextPathAttempt = CurTime() + math.Rand( 1, 4 )
+                elseif memory == MEMORY_VOLATILE and not myTbl.IsReallyAngry( self ) then -- anger clouds "judgement"
+                    boredAdd = boredAdd + 10
+                    quitAdd = quitAdd + -1
+                    boredToQuit = boredToQuit + 25
 
-                    end
-                    local smellySpot = terminator_Extras.term_Heat.GetHotSpot( "zamb_rot" )
-                    local foundSomewhereNotBeen = nil
-                    if IsValid( smellySpot ) and math.random( 1, 100 ) < 50 and myTbl.areaIsReachable( self, smellySpot ) then
-                        data.toPos = smellySpot:GetCenter()
+                else
+                    quitAdd = quitAdd + 1
+                    boredAdd = boredAdd + 1
 
-                    else
-                        data.beenAreas = data.beenAreas or myTbl.wanderPreserveAreas or {}
-
-                        myTbl.wanderPreserveAreas = nil
-
-                        local canDoUnderWater = self:WaterLevel() > 0
-                        local myNavArea = myTbl.GetCurrentNavArea( self )
-                        if not IsValid( myNavArea ) then return end
-
-                        local anotherHuntersPos = myTbl.HasBrains and myTbl.GetOtherHuntersProbableEntrance( self ) or nil
-
-                        --normal path
-                        local dir = data.dir or self:GetForward()
-                        dir = -dir
-                        local scoreData = {}
-                        local wanderAreasTraversed = {}
-                        scoreData.canDoUnderWater = canDoUnderWater
-                        scoreData.self = self
-                        scoreData.hasBrains = myTbl.HasBrains
-                        scoreData.forward = dir:Angle()
-                        scoreData.startArea = myNavArea
-                        scoreData.startPos = scoreData.startArea:GetCenter()
-                        scoreData.beenAreas = data.beenAreas
-                        scoreData.ignoreBearing = data.ignoreBearing
-                        if anotherHuntersPos then
-                            scoreData.doSpreadOut = true
-                            scoreData.spreadOutAvoidAreas = {}
-                            local areasFound = navmesh.Find( anotherHuntersPos, 500, 100, 100 )
-
-                            for _, currArea in ipairs( areasFound ) do
-                                scoreData.spreadOutAvoidAreas[currArea:GetID()] = true
-
-                            end
-                        end
-
-                        local scoreFunction = function( scoreData, area1, area2 ) -- this is the function that determines the score of a navarea
-                            local dropToArea = area2:ComputeAdjacentConnectionHeightChange( area1 )
-                            local area2sCenter = area2:GetCenter()
-                            local score = area2sCenter:DistToSqr( scoreData.startPos ) * math.Rand( 0.8, 1.4 )
-
-                            if scoreData.hasBrains and dropToArea > myTbl.loco:GetJumpHeight() then
-                                return 0
-
-                            end
-                            local area2sId = area2:GetID()
-
-                            if scoreData.beenAreas[area2sId] then -- avoid already been areas
-                                score = score * 0.0001
-
-                            else
-                                foundSomewhereNotBeen = true
-
-                            end
-                            -- dont group up!
-                            if scoreData.doSpreadOut and scoreData.spreadOutAvoidAreas[area2sId] then
-                                score = score * 0.001
-
-                            end
-                            -- go forward
-                            if not data.ignoreBearing and math.abs( terminator_Extras.BearingToPos( scoreData.startPos, scoreData.forward, area2sCenter, scoreData.forward ) ) < 22.5 then
-                                score = score^1.5
-
-                            end
-                            if not scoreData.canDoUnderWater and area2:IsUnderwater() then
-                                score = score * 0.001
-
-                            end
-                            if math.abs( dropToArea ) > 100 then
-                                score = score * 0.001
-
-                            end
-                            if area2 == data.lastToArea then
-                                score = score * 0.001
-
-                            end
-
-                            --debugoverlay.Text( area2sCenter, tostring( math.Round( score ) ), 8, false )
-
-                            wanderAreasTraversed[area2sId] = true
-
-                            return score
-
-                        end
-
-                        coroutine_yield()
-                        data.toPos, data.lastToArea = myTbl.findValidNavResult( self, scoreData, self:GetPos(), math.random( 1000, 2000 ), scoreFunction )
-
-                        table.Merge( data.beenAreas, wanderAreasTraversed )
-
-                    end
-
-                    if not data.toPos then
-                        myTbl.zamb_NextPathAttempt = CurTime() + 5
-                        data.ignoreBearing = true
-
-                    end
-
-                    if not foundSomewhereNotBeen then
-                        data.beenAreas = nil
-                        data.ignoreBearing = true
-
-                    else
-                        myTbl.wanderPreserveAreas = data.beenAreas
-                        data.ignoreBearing = nil
-
-                    end
                 end
-                coroutine_yield()
-                if data.toPos and myTbl.primaryPathInvalidOrOutdated( self, data.toPos ) then
-                    self:InvalidatePath( "wander_NewPath" )
-                    local result = terminator_Extras.getNearestPosOnNav( data.toPos )
-                    local reachable = myTbl.areaIsReachable( self, result.area )
-                    if not reachable then
-                        myTbl.zamb_NextPathAttempt = CurTime() + math.random( 1, 5 )
-                        data.toPos = nil
-                        coroutine_yield( terminator_Extras.BOT_COROUTINE_RESULTS.WAIT )
-                        return
-
-                    end
-
-                    if myTbl.HasBrains and math.random( 1, 100 ) > 25 then
-                        -- split up!
-                        local otherHuntersHalfwayPoint = myTbl.GetOtherHuntersProbableEntrance( self )
-                        coroutine_yield()
-                        local splitUpResult
-                        local splitUpPos
-                        local splitUpBubble
-                        if otherHuntersHalfwayPoint then
-                            splitUpPos = otherHuntersHalfwayPoint
-                            splitUpBubble = self:GetPos():Distance( otherHuntersHalfwayPoint ) * 0.7
-                            splitUpResult = terminator_Extras.getNearestPosOnNav( splitUpPos )
-
-                        end
-
-                        if splitUpResult and myTbl.areaIsReachable( self, splitUpResult.area ) then
-                            -- flank em!
-                            myTbl.SetupFlankingPath( self, result.pos, splitUpResult.area, splitUpBubble )
-                            coroutine_yield()
-
-                        end
-                    end
-                    -- cant flank
-                    if not myTbl.primaryPathIsValid( self ) then
-                        myTbl.SetupPathShell( self, result.pos )
-                        coroutine_yield()
-
-                    end
-                    if not myTbl.primaryPathIsValid( self ) then
-                        myTbl.zamb_NextPathAttempt = CurTime() + 5
-                        data.toPos = nil
-                        coroutine_yield( terminator_Extras.BOT_COROUTINE_RESULTS.WAIT )
-                        return
-
-                    end
-                end
-
-                local lookAtGoal = myTbl.zamb_LookAheadWhenRunning or not ( myTbl.IsSeeEnemy and myTbl.HasBrains )
-                local result = myTbl.ControlPath2( self, lookAtGoal )
-                coroutine_yield()
-
-                if lookAtGoal then
-                    myTbl.blockAimingAtEnemy = CurTime() + 0.15
+                local obj = focus:GetPhysicsObject()
+                if IsValid( obj ) and not obj:IsMotionEnabled() then
+                    boredAdd = boredAdd + 1
+                    local old = focus.zamb_entsBoredom or 0
+                    focus.zamb_entsBoredom = old + 0.1
 
                 end
 
-                if IsValid( myTbl.GetCachedDisrespector( self ) ) and myTbl.zamb_nextRandomFrenzy < CurTime() then
-                    local add = 60
-                    if myTbl.IsReallyAngry( self ) then
-                        add = 5
+                local oldBored = myTbl.frenzyBoredomEnts[ focus ] or 0
+                myTbl.frenzyBoredomEnts[ focus ] = math.Clamp( oldBored + boredAdd, 0, math.huge )
+                if myTbl.frenzyBoredomEnts[ focus ] > boredToQuit then
+                    data.currentFrenzyFocus = nil
+                    return
 
-                    elseif myTbl.IsAngry( self ) then
-                        add = 30
+                end
+            end
 
-                    end
-                    myTbl.zamb_nextRandomFrenzy = CurTime() + add
+            local enemy = myTbl.GetEnemy( self )
+            local validEnemy = IsValid( enemy )
+            local aliveOrHp = ( validEnemy and enemy.Alive and enemy:Alive() ) or ( validEnemy and entMeta.Health( enemy ) > 0 )
+            local goodEnemy = validEnemy and aliveOrHp
 
-                    myTbl.TaskComplete( self, "movement_wander" )
-                    myTbl.StartTask( self, "movement_frenzy", "i want to attack random stuff" )
+            local enemyIsReachable
+            if goodEnemy then
+                local result = terminator_Extras.getNearestPosOnNav( enemy:GetPos() )
+                enemyIsReachable = myTbl.areaIsReachable( self, result.area )
+            end
 
-                elseif myTbl.nextInterceptTry < CurTime() and myTbl.interceptIfWeCan( self, nil, data ) then
-                    coroutine_yield()
-                    myTbl.nextInterceptTry = CurTime() + 1
-                    if not myTbl.HasBrains then
-                        local areasNearby = navmesh.Find( myTbl.lastInterceptPos, 250, 100, 100 )
-                        local randomArea = areasNearby[math.random( 1, #areasNearby )]
-                        if IsValid( randomArea ) and myTbl.areaIsReachable( self, randomArea ) then
-                            myTbl.nextInterceptTry = CurTime() + 5
-                            local randomPosNearby = randomArea:GetRandomPoint()
-                            myTbl.TaskComplete( self, "movement_wander" )
-                            myTbl.StartTask( self, "movement_followenemy", { overridePos = randomPosNearby }, "i can intercept someone" )
-                            myTbl.lastInterceptPos = nil
+            if enemyIsReachable then
+                quitAdd = quitAdd + 10
 
-                        end
-                    else
-                        local nearestArea = terminator_Extras.getNearestNav( myTbl.lastInterceptPos )
-                        if IsValid( nearestArea ) and myTbl.areaIsReachable( self, nearestArea ) then
-                            myTbl.nextInterceptTry = CurTime() + 15
-                            local pos = nearestArea:GetRandomPoint()
-                            myTbl.TaskComplete( self, "movement_wander" )
-                            myTbl.StartTask( self, "movement_followenemy", { overridePos = pos }, "i can intercept someone" )
-                            myTbl.lastInterceptPos = nil
+            end
 
-                        end
-                    end
-                elseif goodEnemy and enemyIsReachable then
-                    myTbl.TaskFail( self, "movement_wander" )
-                    myTbl.StartTask( self, myTbl.ZAMB_ChaseTask( self ), "new enemy!" )
+            data.quitCount = math.Clamp( data.quitCount + quitAdd, 0, math.huge )
 
-                elseif result then
-                    data.toPos = nil
-                    myTbl.zamb_NextPathAttempt = CurTime() + 1
+            if data.quitCount > 100 then
+                if myTbl.IsSeeEnemy then
+                    myTbl.TaskComplete( self, "movement_frenzy" )
+                    myTbl.StartTask( self, myTbl.ZAMB_ChaseTask( self ), "got bored" )
+                    return
+
+                else
+                    myTbl.TaskComplete( self, "movement_frenzy" )
+                    myTbl.StartTask( self, "movement_wander", "got bored" )
+                    return
+
+                end
+            else
+                if not myTbl.primaryPathIsValid( self ) and myTbl.zamb_NextPathAttempt > CurTime() then
                     coroutine_yield( terminator_Extras.BOT_COROUTINE_RESULTS.WAIT )
 
                 else
+                    data.validBeatup = myTbl.beatUpEnt( self, myTbl, focus )
+
+                end
+            end
+        end,
+    },
+
+    -- complex wander, preserves areas already explored, makes bot cross entire map pretty much
+    ["movement_wander"] = {
+        OnStart = function( self, data )
+            local myTbl = entMeta.GetTable( self )
+            local lastInterceptTry = myTbl.nextInterceptTry or 0
+            myTbl.nextInterceptTry = math.max( CurTime() + 1, lastInterceptTry + 1 )
+            if not myTbl.isUnstucking then
+                myTbl.InvalidatePath( self, "wander_OnStart" )
+            end
+            data.nextDuelQuit = CurTime() + math.Rand( 4, 12 )
+        end,
+        EnemyFound = function( self, data ) -- break our trance
+            local myTbl = entMeta.GetTable( self )
+            if not myTbl.IsSeeEnemy then return end
+            if myTbl.DistToEnemy > myTbl.DuelEnemyDist * 4 then return end
+
+            self:TaskComplete( "movement_wander" )
+            self:StartTask( "movement_handler", "i found an enemy!" )
+            self:RestartMotionCoroutine()
+
+        end,
+        BehaveUpdatePriority = function( self, data )
+            if data.nextDuelQuit > CurTime() then return end
+            local myTbl = entMeta.GetTable( self )
+
+            if not myTbl.IsSeeEnemy then return end
+            if myTbl.DistToEnemy > myTbl.DuelEnemyDist then return end
+            if myTbl.primaryPathIsValid( self ) then return end -- path is good, dont need to end early
+
+            myTbl.TaskComplete( self, "movement_wander" )
+            myTbl.StartTask( self, "movement_duelenemy_near", "i see an enemy!" )
+            self:RestartMotionCoroutine()
+
+        end,
+        BehaveUpdateMotion = function( self, data )
+            local myTbl = entMeta.GetTable( self )
+            local enemy = myTbl.GetEnemy( self )
+            local validEnemy = IsValid( enemy )
+            local aliveOrHp = ( validEnemy and enemy.Alive and enemy:Alive() ) or ( validEnemy and enemy.Health and enemy:Health() > 0 )
+            local goodEnemy = validEnemy and aliveOrHp
+            coroutine_yield()
+
+            local enemyIsReachable
+            if goodEnemy then
+                local result = terminator_Extras.getNearestPosOnNav( enemy:GetPos() )
+                enemyIsReachable = myTbl.areaIsReachable( self, result.area )
+
+            end
+            coroutine_yield()
+
+            local nextPathAttempt = myTbl.zamb_NextPathAttempt
+
+            if not data.toPos and nextPathAttempt < CurTime() then
+                -- before we spend anything on a path
+                if myTbl.ZAMB_WantsToFollowRot( self, myTbl ) then
+                    myTbl.TaskComplete( self, "movement_wander" )
+                    myTbl.StartTask( self, "movement_rotsmell", "i smell something" )
+                    return
+
+                end
+                coroutine_yield()
+                myTbl.zamb_NextPathAttempt = CurTime() + math.Rand( 0.5, 1 )
+                if myTbl.term_ExpensivePath then
+                    myTbl.zamb_NextPathAttempt = CurTime() + math.Rand( 1, 4 )
+
+                end
+                local smellySpot = terminator_Extras.term_Heat.GetHotSpot( "zamb_rot" )
+                local foundSomewhereNotBeen = nil
+                if IsValid( smellySpot ) and math.random( 1, 100 ) < 50 and myTbl.areaIsReachable( self, smellySpot ) then
+                    data.toPos = smellySpot:GetCenter()
+
+                else
+                    data.beenAreas = data.beenAreas or myTbl.wanderPreserveAreas or {}
+
+                    myTbl.wanderPreserveAreas = nil
+
+                    local canDoUnderWater = self:WaterLevel() > 0
+                    local myNavArea = myTbl.GetCurrentNavArea( self )
+                    if not IsValid( myNavArea ) then return end
+
+                    local anotherHuntersPos = myTbl.HasBrains and myTbl.GetOtherHuntersProbableEntrance( self ) or nil
+
+                    --normal path
+                    local dir = data.dir or self:GetForward()
+                    dir = -dir
+                    local scoreData = {}
+                    local wanderAreasTraversed = {}
+                    scoreData.canDoUnderWater = canDoUnderWater
+                    scoreData.self = self
+                    scoreData.hasBrains = myTbl.HasBrains
+                    scoreData.forward = dir:Angle()
+                    scoreData.startArea = myNavArea
+                    scoreData.startPos = scoreData.startArea:GetCenter()
+                    scoreData.beenAreas = data.beenAreas
+                    scoreData.ignoreBearing = data.ignoreBearing
+                    if anotherHuntersPos then
+                        scoreData.doSpreadOut = true
+                        scoreData.spreadOutAvoidAreas = {}
+                        local areasFound = navmesh.Find( anotherHuntersPos, 500, 100, 100 )
+
+                        for _, currArea in ipairs( areasFound ) do
+                            scoreData.spreadOutAvoidAreas[currArea:GetID()] = true
+
+                        end
+                    end
+
+                    local scoreFunction = function( scoreData, area1, area2 ) -- this is the function that determines the score of a navarea
+                        local dropToArea = area2:ComputeAdjacentConnectionHeightChange( area1 )
+                        local area2sCenter = area2:GetCenter()
+                        local score = area2sCenter:DistToSqr( scoreData.startPos ) * math.Rand( 0.8, 1.4 )
+
+                        if scoreData.hasBrains and dropToArea > myTbl.loco:GetJumpHeight() then
+                            return 0
+
+                        end
+                        local area2sId = area2:GetID()
+
+                        if scoreData.beenAreas[area2sId] then -- avoid already been areas
+                            score = score * 0.0001
+
+                        else
+                            foundSomewhereNotBeen = true
+
+                        end
+                        -- dont group up!
+                        if scoreData.doSpreadOut and scoreData.spreadOutAvoidAreas[area2sId] then
+                            score = score * 0.001
+
+                        end
+                        -- go forward
+                        if not data.ignoreBearing and math.abs( terminator_Extras.BearingToPos( scoreData.startPos, scoreData.forward, area2sCenter, scoreData.forward ) ) < 22.5 then
+                            score = score^1.5
+
+                        end
+                        if not scoreData.canDoUnderWater and area2:IsUnderwater() then
+                            score = score * 0.001
+
+                        end
+                        if math.abs( dropToArea ) > 100 then
+                            score = score * 0.001
+
+                        end
+                        if area2 == data.lastToArea then
+                            score = score * 0.001
+
+                        end
+
+                        --debugoverlay.Text( area2sCenter, tostring( math.Round( score ) ), 8, false )
+
+                        wanderAreasTraversed[area2sId] = true
+
+                        return score
+
+                    end
+
+                    coroutine_yield()
+                    data.toPos, data.lastToArea = myTbl.findValidNavResult( self, scoreData, self:GetPos(), math.random( 1000, 2000 ), scoreFunction )
+
+                    table.Merge( data.beenAreas, wanderAreasTraversed )
+
+                end
+
+                if not data.toPos then
+                    myTbl.zamb_NextPathAttempt = CurTime() + 5
+                    data.ignoreBearing = true
+
+                end
+
+                if not foundSomewhereNotBeen then
+                    data.beenAreas = nil
+                    data.ignoreBearing = true
+
+                else
+                    myTbl.wanderPreserveAreas = data.beenAreas
+                    data.ignoreBearing = nil
+
+                end
+            end
+            coroutine_yield()
+            if data.toPos and myTbl.primaryPathInvalidOrOutdated( self, data.toPos ) then
+                self:InvalidatePath( "wander_NewPath" )
+                local result = terminator_Extras.getNearestPosOnNav( data.toPos )
+                local reachable = myTbl.areaIsReachable( self, result.area )
+                if not reachable then
+                    myTbl.zamb_NextPathAttempt = CurTime() + math.random( 1, 5 )
+                    data.toPos = nil
+                    coroutine_yield( terminator_Extras.BOT_COROUTINE_RESULTS.WAIT )
+                    return
+
+                end
+
+                if myTbl.HasBrains and math.random( 1, 100 ) > 25 then
+                    -- split up!
+                    local otherHuntersHalfwayPoint = myTbl.GetOtherHuntersProbableEntrance( self )
+                    coroutine_yield()
+                    local splitUpResult
+                    local splitUpPos
+                    local splitUpBubble
+                    if otherHuntersHalfwayPoint then
+                        splitUpPos = otherHuntersHalfwayPoint
+                        splitUpBubble = self:GetPos():Distance( otherHuntersHalfwayPoint ) * 0.7
+                        splitUpResult = terminator_Extras.getNearestPosOnNav( splitUpPos )
+
+                    end
+
+                    if splitUpResult and myTbl.areaIsReachable( self, splitUpResult.area ) then
+                        -- flank em!
+                        myTbl.SetupFlankingPath( self, result.pos, splitUpResult.area, splitUpBubble )
+                        coroutine_yield()
+
+                    end
+                end
+                -- cant flank
+                if not myTbl.primaryPathIsValid( self ) then
+                    myTbl.SetupPathShell( self, result.pos )
                     coroutine_yield()
 
                 end
-            end,
-        },
-        -- climb the rot one hop at a time, no A*, see the top of "following rot"
-        -- each hop smells a few rings out, then steps toward the worst rot smelled so far
-        -- stops standing on the worst rot it's smelled, when nothing around beats it
-        ["movement_rotsmell"] = {
-            OnStart = function( self, data )
-                local myTbl = entMeta.GetTable( self )
-                myTbl.zamb_NextRotSmell = CurTime() + ROTSMELL_COOLDOWN
-                if not myTbl.isUnstucking then
-                    myTbl.InvalidatePath( self, "rotsmell_OnStart" )
+                if not myTbl.primaryPathIsValid( self ) then
+                    myTbl.zamb_NextPathAttempt = CurTime() + 5
+                    data.toPos = nil
+                    coroutine_yield( terminator_Extras.BOT_COROUTINE_RESULTS.WAIT )
+                    return
 
                 end
-                data.CheckedAreas = {}
-                data.WorstRotSmelled = 0
-                data.WorstRotArea = nil
-                data.HopsSinceWorse = 0
-                data.Hops = 0
-                data.CurrentTaskGoalPos = nil
-                data.CurrentTaskGoalArea = nil
-                data.HopGiveUpAt = 0
+            end
 
-            end,
-            EnemyFound = function( self, data )
-                local myTbl = entMeta.GetTable( self )
-                if not myTbl.IsSeeEnemy then return end
-                local distToEnemy = myTbl.DistToEnemy
-                if distToEnemy > myTbl.DuelEnemyDist * 4 then return end
+            local lookAtGoal = myTbl.zamb_LookAheadWhenRunning or not ( myTbl.IsSeeEnemy and myTbl.HasBrains )
+            local result = myTbl.ControlPath2( self, lookAtGoal )
+            coroutine_yield()
 
-                myTbl.TaskComplete( self, "movement_rotsmell" )
-                if distToEnemy <= myTbl.DuelEnemyDist then
-                    myTbl.StartTask( self, "movement_duelenemy_near", "i found an enemy, right here!" )
+            if lookAtGoal then
+                myTbl.blockAimingAtEnemy = CurTime() + 0.15
 
+            end
+
+            if IsValid( myTbl.GetCachedDisrespector( self ) ) and myTbl.zamb_nextRandomFrenzy < CurTime() then
+                local add = 60
+                if myTbl.IsReallyAngry( self ) then
+                    add = 5
+
+                elseif myTbl.IsAngry( self ) then
+                    add = 30
+
+                end
+                myTbl.zamb_nextRandomFrenzy = CurTime() + add
+
+                myTbl.TaskComplete( self, "movement_wander" )
+                myTbl.StartTask( self, "movement_frenzy", "i want to attack random stuff" )
+
+            elseif myTbl.nextInterceptTry < CurTime() and myTbl.interceptIfWeCan( self, nil, data ) then
+                coroutine_yield()
+                myTbl.nextInterceptTry = CurTime() + 1
+                if not myTbl.HasBrains then
+                    local areasNearby = navmesh.Find( myTbl.lastInterceptPos, 250, 100, 100 )
+                    local randomArea = areasNearby[math.random( 1, #areasNearby )]
+                    if IsValid( randomArea ) and myTbl.areaIsReachable( self, randomArea ) then
+                        myTbl.nextInterceptTry = CurTime() + 5
+                        local randomPosNearby = randomArea:GetRandomPoint()
+                        myTbl.TaskComplete( self, "movement_wander" )
+                        myTbl.StartTask( self, "movement_followenemy", { overridePos = randomPosNearby }, "i can intercept someone" )
+                        myTbl.lastInterceptPos = nil
+
+                    end
                 else
-                    myTbl.StartTask( self, "movement_handler", "i found an enemy!" )
+                    local nearestArea = terminator_Extras.getNearestNav( myTbl.lastInterceptPos )
+                    if IsValid( nearestArea ) and myTbl.areaIsReachable( self, nearestArea ) then
+                        myTbl.nextInterceptTry = CurTime() + 15
+                        local pos = nearestArea:GetRandomPoint()
+                        myTbl.TaskComplete( self, "movement_wander" )
+                        myTbl.StartTask( self, "movement_followenemy", { overridePos = pos }, "i can intercept someone" )
+                        myTbl.lastInterceptPos = nil
 
+                    end
                 end
-                self:RestartMotionCoroutine()
+            elseif goodEnemy and enemyIsReachable then
+                myTbl.TaskFail( self, "movement_wander" )
+                myTbl.StartTask( self, myTbl.ZAMB_ChaseTask( self ), "new enemy!" )
 
-            end,
-            BehaveUpdatePriority = function( self, data )
-                local myTbl = entMeta.GetTable( self )
-                if not myTbl.IsSeeEnemy then return end
-                if myTbl.DistToEnemy > myTbl.DuelEnemyDist then return end
+            elseif result then
+                data.toPos = nil
+                myTbl.zamb_NextPathAttempt = CurTime() + 1
+                coroutine_yield( terminator_Extras.BOT_COROUTINE_RESULTS.WAIT )
 
-                myTbl.TaskComplete( self, "movement_rotsmell" )
-                myTbl.StartTask( self, "movement_duelenemy_near", "i see an enemy!" )
-                self:RestartMotionCoroutine()
+            else
+                coroutine_yield()
 
-            end,
-            BehaveUpdateMotion = function( self, data )
-                local myTbl = entMeta.GetTable( self )
-                local myNav = myTbl.GetCurrentNavArea( self, myTbl )
-                if not IsValid( myNav ) then
-                    stopFollowingRot( self, myTbl, "i dont know where i am!", true )
+            end
+        end,
+    },
+    -- climb the rot one hop at a time, no A*, see the top of "following rot"
+    -- each hop smells a few rings out, then steps toward the worst rot smelled so far
+    -- stops standing on the worst rot it's smelled, when nothing around beats it
+    ["movement_rotsmell"] = {
+        OnStart = function( self, data )
+            local myTbl = entMeta.GetTable( self )
+            myTbl.zamb_NextRotSmell = CurTime() + ROTSMELL_COOLDOWN
+            if not myTbl.isUnstucking then
+                myTbl.InvalidatePath( self, "rotsmell_OnStart" )
+
+            end
+            data.CheckedAreas = {}
+            data.WorstRotSmelled = 0
+            data.WorstRotArea = nil
+            data.HopsSinceWorse = 0
+            data.Hops = 0
+            data.CurrentTaskGoalPos = nil
+            data.CurrentTaskGoalArea = nil
+            data.HopGiveUpAt = 0
+
+        end,
+        EnemyFound = function( self, data )
+            local myTbl = entMeta.GetTable( self )
+            if not myTbl.IsSeeEnemy then return end
+            local distToEnemy = myTbl.DistToEnemy
+            if distToEnemy > myTbl.DuelEnemyDist * 4 then return end
+
+            myTbl.TaskComplete( self, "movement_rotsmell" )
+            if distToEnemy <= myTbl.DuelEnemyDist then
+                myTbl.StartTask( self, "movement_duelenemy_near", "i found an enemy, right here!" )
+
+            else
+                myTbl.StartTask( self, "movement_handler", "i found an enemy!" )
+
+            end
+            self:RestartMotionCoroutine()
+
+        end,
+        BehaveUpdatePriority = function( self, data )
+            local myTbl = entMeta.GetTable( self )
+            if not myTbl.IsSeeEnemy then return end
+            if myTbl.DistToEnemy > myTbl.DuelEnemyDist then return end
+
+            myTbl.TaskComplete( self, "movement_rotsmell" )
+            myTbl.StartTask( self, "movement_duelenemy_near", "i see an enemy!" )
+            self:RestartMotionCoroutine()
+
+        end,
+        BehaveUpdateMotion = function( self, data )
+            local myTbl = entMeta.GetTable( self )
+            local myNav = myTbl.GetCurrentNavArea( self, myTbl )
+            if not IsValid( myNav ) then
+                stopFollowingRot( self, myTbl, "i dont know where i am!", true )
+                return
+
+            end
+
+            local myPos = entMeta.GetPos( self )
+            local goal = data.CurrentTaskGoalPos
+            -- area too, or a hop that ends near a seam counts before we've stepped onto it
+            local arrived = goal and myNav == data.CurrentTaskGoalArea and myPos:DistToSqr( goal ) < ROTSMELL_ARRIVE_DIST^2
+            if goal and not arrived and data.HopGiveUpAt < CurTime() then
+                stopFollowingRot( self, myTbl, "i cant get over there", true )
+                return
+
+            end
+
+            if not goal or arrived then
+                if data.Hops >= ROTSMELL_MAX_HOPS then
+                    stopFollowingRot( self, myTbl, "i've followed it far enough" )
                     return
 
                 end
 
-                local myPos = entMeta.GetPos( self )
-                local goal = data.CurrentTaskGoalPos
-                -- area too, or a hop that ends near a seam counts before we've stepped onto it
-                local arrived = goal and myNav == data.CurrentTaskGoalArea and myPos:DistToSqr( goal ) < ROTSMELL_ARRIVE_DIST^2
-                if goal and not arrived and data.HopGiveUpAt < CurTime() then
-                    stopFollowingRot( self, myTbl, "i cant get over there", true )
+                local hoppable, cameFrom = smellAround( data, myNav )
+
+                local worstArea = data.WorstRotArea
+                if data.WorstRotSmelled <= 0 or not IsValid( worstArea ) then
+                    stopFollowingRot( self, myTbl, "nothing smells around here" )
+                    return
+
+                elseif worstArea == myNav then -- we've smelled SMELL_RINGS past it, so it really is the peak
+                    stopFollowingRot( self, myTbl, "this is the worst rot yet" )
+                    return
+
+                elseif data.HopsSinceWorse >= ROTSMELL_PATIENCE then
+                    stopFollowingRot( self, myTbl, "the smell's fading" )
                     return
 
                 end
 
-                if not goal or arrived then
-                    if data.Hops >= ROTSMELL_MAX_HOPS then
-                        stopFollowingRot( self, myTbl, "i've followed it far enough" )
-                        return
+                local bestArea, bestPos
 
-                    end
-
-                    local hoppable, cameFrom = smellAround( data, myNav )
-
-                    local worstArea = data.WorstRotArea
-                    if data.WorstRotSmelled <= 0 or not IsValid( worstArea ) then
-                        stopFollowingRot( self, myTbl, "nothing smells around here" )
-                        return
-
-                    elseif worstArea == myNav then -- we've smelled SMELL_RINGS past it, so it really is the peak
-                        stopFollowingRot( self, myTbl, "this is the worst rot yet" )
-                        return
-
-                    elseif data.HopsSinceWorse >= ROTSMELL_PATIENCE then
-                        stopFollowingRot( self, myTbl, "the smell's fading" )
-                        return
-
-                    end
-
-                    local bestArea, bestPos
-
-                    -- smelled it this hop, follow the way the smell came, gets us through doors and around walls
-                    local steps = stepsToward( cameFrom, myNav, worstArea )
-                    if steps then
-                        for i = math.min( #steps, ROTSMELL_HOP_RINGS ), 1, -1 do
-                            coroutine_yield()
-                            local pos = hopPosIfClear( self, myTbl, steps[i], myPos )
-                            if pos then
-                                bestArea, bestPos = steps[i], pos
-                                break
-
-                            end
-                        end
-                    end
-
-                    -- smelled it on an earlier hop, or the way there's blocked, get as close as the crow flies
-                    if not bestPos then
-                        local candidates = {}
-                        for _, area in ipairs( hoppable ) do
-                            local pos = hopPosOnArea( area, myPos )
-                            local distToWorst = pos:DistToSqr( worstArea:GetClosestPointOnArea( pos ) )
-                            candidates[#candidates + 1] = { area = area, dist = distToWorst }
+                -- smelled it this hop, follow the way the smell came, gets us through doors and around walls
+                local steps = stepsToward( cameFrom, myNav, worstArea )
+                if steps then
+                    for i = math.min( #steps, ROTSMELL_HOP_RINGS ), 1, -1 do
+                        coroutine_yield()
+                        local pos = hopPosIfClear( self, myTbl, steps[i], myPos )
+                        if pos then
+                            bestArea, bestPos = steps[i], pos
+                            break
 
                         end
-                        table.sort( candidates, function( a, b ) return a.dist < b.dist end )
+                    end
+                end
 
-                        for _, candidate in ipairs( candidates ) do
-                            coroutine_yield()
-                            local pos = hopPosIfClear( self, myTbl, candidate.area, myPos )
-                            if pos then
-                                bestArea, bestPos = candidate.area, pos
-                                break
+                -- smelled it on an earlier hop, or the way there's blocked, get as close as the crow flies
+                if not bestPos then
+                    local candidates = {}
+                    for _, area in ipairs( hoppable ) do
+                        local pos = hopPosOnArea( area, myPos )
+                        local distToWorst = pos:DistToSqr( worstArea:GetClosestPointOnArea( pos ) )
+                        candidates[#candidates + 1] = { area = area, dist = distToWorst }
 
-                            end
+                    end
+                    table.sort( candidates, function( a, b ) return a.dist < b.dist end )
+
+                    for _, candidate in ipairs( candidates ) do
+                        coroutine_yield()
+                        local pos = hopPosIfClear( self, myTbl, candidate.area, myPos )
+                        if pos then
+                            bestArea, bestPos = candidate.area, pos
+                            break
+
                         end
                     end
+                end
 
-                    if not bestPos then
-                        stopFollowingRot( self, myTbl, "i cant get any closer" )
-                        return
-
-                    end
-
-                    data.Hops = data.Hops + 1
-                    data.HopsSinceWorse = data.HopsSinceWorse + 1
-                    data.CurrentTaskGoalPos = bestPos
-                    data.CurrentTaskGoalArea = bestArea
-                    -- brainless walk slow, give them time
-                    data.HopGiveUpAt = CurTime() + 3 + ( myPos:Distance( bestPos ) / myTbl.WalkSpeed ) * 2
+                if not bestPos then
+                    stopFollowingRot( self, myTbl, "i cant get any closer" )
+                    return
 
                 end
 
-                myTbl.GotoPosSimple( self, myTbl, data.CurrentTaskGoalPos, 10 )
+                data.Hops = data.Hops + 1
+                data.HopsSinceWorse = data.HopsSinceWorse + 1
+                data.CurrentTaskGoalPos = bestPos
+                data.CurrentTaskGoalArea = bestArea
+                -- brainless walk slow, give them time
+                data.HopGiveUpAt = CurTime() + 3 + ( myPos:Distance( bestPos ) / myTbl.WalkSpeed ) * 2
 
-            end,
-        },
-    }
-end
+            end
+
+            myTbl.GotoPosSimple( self, myTbl, data.CurrentTaskGoalPos, 10 )
+
+        end,
+    },
+}
