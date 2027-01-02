@@ -15,7 +15,7 @@ if CLIENT then
 
 end
 
-ENT.CoroutineThresh = terminator_Extras.baseCoroutineThresh / 40
+ENT.CoroutineThresh = terminator_Extras.baseCoroutineThresh / 20
 ENT.MaxPathingIterations = 1000
 
 ENT.CollisionBounds = { Vector( -14, -14, 0 ), Vector( 16, 16, 15 ) }

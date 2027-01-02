@@ -11,7 +11,7 @@ if CLIENT then
     return
 end
 
-ENT.CoroutineThresh = terminator_Extras.baseCoroutineThresh / 60
+ENT.CoroutineThresh = terminator_Extras.baseCoroutineThresh / 20
 
 ENT.JumpHeight = 600
 ENT.Term_Leaps = true

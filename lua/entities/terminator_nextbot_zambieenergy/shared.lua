@@ -100,7 +100,7 @@ ENT.SpawnHealth = 50
 ENT.HealthRegen = 2
 ENT.HealthRegenInterval = 1
 
-ENT.CoroutineThresh = terminator_Extras.baseCoroutineThresh / 40
+ENT.CoroutineThresh = terminator_Extras.baseCoroutineThresh / 20
 ENT.AimSpeed = 600
 ENT.WalkSpeed = 75
 ENT.MoveSpeed = 300

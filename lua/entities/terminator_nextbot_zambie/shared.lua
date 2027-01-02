@@ -10,7 +10,7 @@ list.Set( "NPC", "terminator_nextbot_zambie", {
     Category = "Nextbot Zambies",
 } )
 
-terminator_Extras.zambieBaseCoroutineThresh = terminator_Extras.baseCoroutineThresh / 80
+terminator_Extras.zambieBaseCoroutineThresh = terminator_Extras.baseCoroutineThresh / 20
 
 ENT.CoroutineThresh = terminator_Extras.zambieBaseCoroutineThresh
 ENT.ThreshMulIfDueling = 2 -- thresh is multiplied by this amount if we're closer than DuelEnemyDist
