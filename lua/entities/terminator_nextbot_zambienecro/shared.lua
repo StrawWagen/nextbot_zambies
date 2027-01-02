@@ -46,7 +46,7 @@ ENT.RunSpeed = 110
 ENT.AccelerationSpeed = 1500
 ENT.neverManiac = true
 
-ENT.zamb_LookAheadWhenRunning = nil
+ENT.LooksForwardWhenRunning = true -- mdl only walks forward
 ENT.FistAttackSpeedMul = 1
 ENT.FistHitFrameMul = 0.85
 

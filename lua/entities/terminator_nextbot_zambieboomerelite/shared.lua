@@ -92,7 +92,7 @@ ENT.ChargeCrushes = true
 ENT.ChargeCrushDmgPerSpeed = 0.2
 ENT.ChargeCrushDmgMinSpeed = 400 -- only the sprint, never the gallop
 
-ENT.zamb_LookAheadWhenRunning = false
+ENT.LooksForwardWhenRunning = false
 
 ENT.zamb_EliteEnragedRunSpeed = 1500
 ENT.zamb_EliteEnragedAccel = 150 -- slow to get going, terrifying once it has
@@ -163,7 +163,7 @@ function ENT:EliteEnrage()
     self.zamb_EliteEnraged = true
     self:SetNW2Bool( "zamb_BoomerEnraged", true )
 
-    self.zamb_LookAheadWhenRunning = true -- the sprint can't strafe
+    self.LooksForwardWhenRunning = true -- the sprint can't strafe
     self.RunSpeed = self.zamb_EliteEnragedRunSpeed
     self.AccelerationSpeed = self.zamb_EliteEnragedAccel
     self.DuelEnemyDist = self.zamb_EliteDuelEnemyDist

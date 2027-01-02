@@ -38,6 +38,7 @@ ENT.AimSpeed = 500
 ENT.WalkSpeed = 150
 ENT.MoveSpeed = 500
 ENT.RunSpeed = 700
+ENT.LooksForwardWhenRunning = true -- mdl only runs forward
 ENT.AccelerationSpeed = 600
 
 ENT.FistAttackSpeedMul = 1

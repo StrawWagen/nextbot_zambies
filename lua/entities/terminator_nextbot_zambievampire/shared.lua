@@ -38,7 +38,7 @@ ENT.neverManiac = true
 ENT.CanUseStuff = true
 
 ENT.zamb_AlwaysFlank = true
-ENT.zamb_LookAheadWhenRunning = true -- turn this on since we do big bursts of damage unlike the normal fast z
+ENT.LooksForwardWhenRunning = true -- turn this on since we do big bursts of damage unlike the normal fast z
 ENT.FistAttackSpeedMul = 1
 ENT.FistAttackAdditionalDelay = 0
 

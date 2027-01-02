@@ -30,7 +30,7 @@ ENT.MoveSpeed = 350
 ENT.RunSpeed = 500
 ENT.AccelerationSpeed = 450
 
-ENT.zamb_LookAheadWhenRunning = true -- mdl doesnt support different move/look angles
+ENT.LooksForwardWhenRunning = true -- mdl doesnt support different move/look angles
 ENT.FistAttackSpeedMul = 1.15
 ENT.FistAttackAdditionalDelay = 0.05
 

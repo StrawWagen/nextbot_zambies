@@ -454,7 +454,7 @@ end
 local nextZombieCall = 0
 local nextLoneZombieCall = 0
 
-ENT.zamb_LookAheadWhenRunning = true
+ENT.LooksForwardWhenRunning = true
 ENT.FistAttackSpeedMul = 1.1
 ENT.FistAttackAdditionalDelay = 0.12 -- every zombie's delay is tied to its speed and attack anim length, keeping the swing rate they were tuned at. D*(1-1/speed) - 0.1*(speed-1)
 ENT.term_SoundPitchShift = 0
@@ -1160,7 +1160,7 @@ ENT.MyTasks = {
 
             coroutine_yield()
 
-            local lookAtGoal = myTbl.zamb_LookAheadWhenRunning or not ( myTbl.IsSeeEnemy and myTbl.HasBrains )
+            local lookAtGoal = not ( myTbl.IsSeeEnemy and myTbl.HasBrains )
             local result = self:ControlPath2( lookAtGoal )
             coroutine_yield()
 
@@ -1302,7 +1302,7 @@ ENT.MyTasks = {
             end
 
             if myTbl.TryLeapAlongPath( self, myTbl, data ) then return end
-            local lookAtGoal = myTbl.zamb_LookAheadWhenRunning or not ( myTbl.IsSeeEnemy and myTbl.HasBrains )
+            local lookAtGoal = not ( myTbl.IsSeeEnemy and myTbl.HasBrains )
             local reached = myTbl.ControlPath2( self, lookAtGoal )
             if reached and not myTbl.IsSeeEnemy then
                 myTbl.TaskComplete( self, "movement_holdrange" )
@@ -1846,7 +1846,7 @@ ENT.MyTasks = {
                 end
             end
 
-            local lookAtGoal = myTbl.zamb_LookAheadWhenRunning or not ( myTbl.IsSeeEnemy and myTbl.HasBrains )
+            local lookAtGoal = not ( myTbl.IsSeeEnemy and myTbl.HasBrains )
             local result = myTbl.ControlPath2( self, lookAtGoal )
             coroutine_yield()
 

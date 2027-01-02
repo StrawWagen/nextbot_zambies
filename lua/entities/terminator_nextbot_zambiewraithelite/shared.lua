@@ -30,7 +30,7 @@ ENT.DecelerationSpeed = 1000
 ENT.neverManiac = true
 
 ENT.zamb_AlwaysFlank = true
-ENT.zamb_LookAheadWhenRunning = true -- turn this on since we do big bursts of damage unlike the normal fast z
+ENT.LooksForwardWhenRunning = true -- turn this on since we do big bursts of damage unlike the normal fast z
 
 ENT.FistDamageMul = 6
 ENT.FistRangeMul = 2

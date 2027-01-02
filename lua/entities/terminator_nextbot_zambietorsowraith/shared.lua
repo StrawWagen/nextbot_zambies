@@ -35,7 +35,7 @@ ENT.FistAttackSpeedMul = 1.75
 ENT.FistAttackAdditionalDelay = 0.27
 ENT.FistAttackAnim = ACT_MELEE_ATTACK1
 
-ENT.zamb_LookAheadWhenRunning = true -- mdl doesnt support different move/look angles
+ENT.LooksForwardWhenRunning = true -- mdl doesnt support different move/look angles
 local FAST_TORSO_MDL = "models/zombie/fast_torso.mdl"
 ENT.ARNOLD_MODEL = FAST_TORSO_MDL
 ENT.MyPhysicsMass = 30

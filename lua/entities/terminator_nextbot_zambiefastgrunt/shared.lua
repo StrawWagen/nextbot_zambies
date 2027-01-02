@@ -30,7 +30,7 @@ ENT.MoveSpeed = 250
 ENT.RunSpeed = 650
 ENT.AccelerationSpeed = 500
 
-ENT.zamb_LookAheadWhenRunning = true
+ENT.LooksForwardWhenRunning = true
 ENT.FistAttackSpeedMul = 2.5
 ENT.FistAttackAdditionalDelay = 0.13
 

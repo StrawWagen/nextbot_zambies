@@ -56,7 +56,7 @@ ENT.AccelerationSpeed = 550
 ENT.DeccelerationSpeed = 2500
 ENT.neverManiac = true
 
-ENT.zamb_LookAheadWhenRunning = true
+ENT.LooksForwardWhenRunning = true
 ENT.FistAttackSpeedMul = 2
 ENT.FistAttackAdditionalDelay = 0.48
 ENT.FistHitFrameMul = 40

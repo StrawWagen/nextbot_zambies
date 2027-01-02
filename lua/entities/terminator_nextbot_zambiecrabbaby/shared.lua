@@ -28,7 +28,7 @@ ENT.AccelerationSpeed = 350
 ENT.DeccelerationSpeed = 350
 ENT.neverManiac = true
 
-ENT.zamb_LookAheadWhenRunning = true
+ENT.LooksForwardWhenRunning = true
 ENT.FistAttackSpeedMul = 2
 ENT.FistAttackAdditionalDelay = 0.48
 ENT.FistAttackAnim = ACT_GMOD_GESTURE_RANGE_ZOMBIE_SPECIAL -- ACT_RANGE_ATTACK1

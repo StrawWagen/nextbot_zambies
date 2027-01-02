@@ -38,7 +38,7 @@ ENT.RunSpeed = 750
 ENT.AccelerationSpeed = 1000
 ENT.neverManiac = true
 
-ENT.zamb_LookAheadWhenRunning = nil
+ENT.LooksForwardWhenRunning = false
 ENT.FistAttackSpeedMul = 1
 ENT.FistAttackAdditionalDelay = 0
 ENT.FistHitFrameMul = 1.25
@@ -183,7 +183,7 @@ function ENT:BreakArmor()
     self.UnreachableAreas = {}
     self.FistRangeMul = 2
 
-    self.zamb_LookAheadWhenRunning = true
+    self.LooksForwardWhenRunning = true
     self.IdleActivityTranslations[ACT_MP_RUN] = ACT_HL2MP_RUN_ZOMBIE_FAST
 
     self:StopSound( self.AngryLoopingSounds[1] )

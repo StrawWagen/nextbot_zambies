@@ -41,7 +41,7 @@ ENT.neverManiac = true
 
 ENT.CanUseStuff = true
 
-ENT.zamb_LookAheadWhenRunning = true -- running anim doesnt support different move/look angles
+ENT.LooksForwardWhenRunning = true -- running anim doesnt support different move/look angles
 
 ENT.FistDamageMul = 1.25
 ENT.FistAttackSpeedMul = 2
